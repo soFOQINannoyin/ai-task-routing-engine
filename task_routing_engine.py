@@ -1,60 +1,71 @@
-
----
-
-# ✅ **2. AI-ASSISTED TASK ROUTING ENGINE**
-
-## **📌 task_routing_engine.py**
-
-```python
 """
 AI-Assisted Task Routing Engine
 -------------------------------
-Classifies incoming requests and routes them to
-appropriate operational teams using ML (Logistic Regression).
+This project simulates an ML-driven routing engine used in Ops / HR / Talent teams
+to classify incoming employee/partner requests and route them to the correct team.
+
+Model Used:
+- Logistic Regression (multi-class)
+- TF-IDF Vectorizer (NLP text features)
+
+Outputs:
+- Category prediction
+- Team assignment
+- Confidence level (probability)
 """
 
+import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-# ---- TRAINING DATA ----
-training_texts = [
-    "reset password", "forgot password", "unable to login",
-    "course registration issue", "add new subject", "drop course",
-    "fee receipt", "payment issue", "refund request"
-]
-
-labels = [
-    "Account Team", "Account Team", "Account Team",
-    "Academic Team", "Academic Team", "Academic Team",
-    "Finance Team", "Finance Team", "Finance Team"
-]
+# -------------------------------------------------------------
+# LOAD TRAINING DATA
+# -------------------------------------------------------------
+def load_training_data():
+    return pd.read_csv("../data/training_data.csv")
 
 
-# ---- TRAIN CLASSIFIER ----
-vectorizer = TfidfVectorizer()
-X = vectorizer.fit_transform(training_texts)
+# -------------------------------------------------------------
+# TRAIN MODEL
+# -------------------------------------------------------------
+def train_model(df):
+    vectorizer = TfidfVectorizer()
+    X = vectorizer.fit_transform(df["Request"])
+    y = df["Team"]
 
-model = LogisticRegression()
-model.fit(X, labels)
+    model = LogisticRegression(max_iter=1000)
+    model.fit(X, y)
+
+    return model, vectorizer
 
 
-# ---- ROUTING FUNCTION ----
-def route_task(text: str) -> str:
+# -------------------------------------------------------------
+# PREDICT TASK ROUTING
+# -------------------------------------------------------------
+def route_request(model, vectorizer, text: str):
     x = vectorizer.transform([text])
-    return model.predict(x)[0]
+    prediction = model.predict(x)[0]
+    confidence = max(model.predict_proba(x)[0])
+    return prediction, round(confidence * 100, 2)
 
 
+# -------------------------------------------------------------
+# MAIN REPORTING PIPELINE
+# -------------------------------------------------------------
 def main():
-    test_tasks = [
-        "I can't log into my account",
-        "Need to change a registered course",
-        "Please provide a payment confirmation"
-    ]
 
-    print("=== TASK ROUTING ENGINE ===")
-    for t in test_tasks:
-        print(f"{t} --> {route_task(t)}")
+    print("\n=== AI TASK ROUTING ENGINE ===\n")
+
+    df = load_training_data()
+    model, vectorizer = train_model(df)
+
+    test_df = pd.read_csv("../data/test_requests.csv")
+
+    for req in test_df["Request"]:
+        team, conf = route_request(model, vectorizer, req)
+        print(f"Request: {req}")
+        print(f"Routed To: {team} (Confidence: {conf}%)\n")
 
 
 if __name__ == "__main__":
